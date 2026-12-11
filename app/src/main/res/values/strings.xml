@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">FitStreak</string>
+    <string name="app_tagline">Move More. Stay Active. Build Your Streak.</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_add">Add</string>
+    <string name="nav_add_activity">Add Activity</string>
+    <string name="nav_history">History</string>
+    <string name="nav_activity_history">Activity History</string>
+    <string name="nav_goals">Goals</string>
+    <string name="nav_achievements">Badges</string>
+    <string name="nav_achievements_full">Achievements</string>
+    <string name="nav_settings">Settings</string>
+    <string name="alert_inactive_3_days">No activity logged for 3 days. Time to move!</string>
+    <string name="empty_history_title">No activities recorded yet</string>
+    <string name="empty_history_subtitle">Start moving today or load demo records to explore your analytics and streak.</string>
+</resources>

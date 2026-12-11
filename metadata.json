@@ -1,0 +1,6 @@
+{
+  "name": "FitStreak",
+  "description": "Move More. Stay Active. Build Your Streak. Offline-first fitness and activity tracker with weekly goals, streaks, charts, smart alerts, and achievements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
