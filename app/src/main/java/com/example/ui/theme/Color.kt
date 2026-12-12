@@ -3,11 +3,11 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // FitStreak V2 Deep Navy & Dark Black Glassmorphism Palette
-val DeepBlackNavy = Color(0xFF04060F)
-val NavyAbyss = Color(0xFF050814)
-val NavyBase = Color(0xFF0A1024)
-val NavySurface = Color(0xFF0F1730)
-val NavySurfaceElevated = Color(0xFF172244)
+val DeepBlackNavy = Color(0xFF080D1C)
+val NavyAbyss = Color(0xFF080D1C)
+val NavyBase = Color(0xFF0B1226)
+val NavySurface = Color(0xFF101933)
+val NavySurfaceElevated = Color(0xFF182447)
 
 // Translucent Glass Surfaces & Soft Borders
 val GlassCardFill = Color(0xB3121B36)

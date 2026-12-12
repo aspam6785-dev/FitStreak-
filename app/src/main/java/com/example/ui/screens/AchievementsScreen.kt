@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,15 +35,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ui.FitStreakUiState
+import com.example.ui.components.AnimatedCounterText
 import com.example.ui.components.AnimatedGoalProgressBar
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MetricBentoTile
+import com.example.ui.components.StaggeredEntrance
+import com.example.ui.components.rememberReducedMotion
 import com.example.ui.theme.AmberSoft
 import com.example.ui.theme.AmberStreak
 import com.example.ui.theme.CyanElectric
@@ -60,6 +71,23 @@ fun AchievementsScreen(
     val metrics = uiState.metrics
     val milestones = metrics.milestones
     val unlockedCount = metrics.badges.count { it.isUnlocked }
+    val reducedMotion = rememberReducedMotion()
+    val unlockGlowAlpha = if (reducedMotion) {
+        0.58f
+    } else {
+        val transition = rememberInfiniteTransition(label = "badge_unlock_pulse")
+        val alpha by transition.animateFloat(
+            initialValue = 0.42f,
+            targetValue = 0.85f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "badge_border_pulse"
+        )
+        alpha
+    }
+    val unlockIconScale = if (reducedMotion) 1f else 0.96f + (unlockGlowAlpha - 0.42f) * 0.18f
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -87,49 +115,52 @@ fun AchievementsScreen(
 
             // Streak Hero Card
             item {
-                GlassCard(borderColor = AmberStreak.copy(alpha = 0.45f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(CircleShape)
-                                    .background(AmberSoft),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LocalFireDepartment,
-                                    contentDescription = "Streak flame",
-                                    tint = AmberStreak,
-                                    modifier = Modifier.size(30.dp)
-                                )
+                StaggeredEntrance(index = 0) {
+                    GlassCard(borderColor = AmberStreak.copy(alpha = 0.45f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(CircleShape)
+                                        .background(AmberSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LocalFireDepartment,
+                                        contentDescription = "Streak flame",
+                                        tint = AmberStreak,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column {
+                                    Text(
+                                        text = "Consecutive Day Streak",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = "All-time best: ${metrics.bestStreakDays} days",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column {
-                                Text(
-                                    text = "Consecutive Day Streak",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = "All-time best: ${metrics.bestStreakDays} days",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
-                                )
-                            }
+                            AnimatedCounterText(
+                                targetValue = metrics.currentStreakDays,
+                                suffix = "d",
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = AmberStreak
+                            )
                         }
-                        Text(
-                            text = "${metrics.currentStreakDays}d",
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = AmberStreak
-                        )
                     }
                 }
             }
@@ -142,78 +173,90 @@ fun AchievementsScreen(
                 )
             }
 
-            items(metrics.badges, key = { it.id }) { badge ->
+            itemsIndexed(metrics.badges, key = { _, badge -> badge.id }) { idx, badge ->
                 val accent = if (badge.isUnlocked) EmeraldPulse else TextMuted
-                GlassCard(
-                    borderColor = if (badge.isUnlocked) EmeraldPulse.copy(alpha = 0.5f) else GlassBorder
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (badge.isUnlocked) EmeraldSoft else TextMuted.copy(alpha = 0.14f)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (badge.isUnlocked) Icons.Rounded.EmojiEvents else Icons.Rounded.Lock,
-                                contentDescription = if (badge.isUnlocked) "Unlocked" else "Locked",
-                                tint = accent,
-                                modifier = Modifier.size(24.dp)
-                            )
+                StaggeredEntrance(index = idx + 1) {
+                    GlassCard(
+                        borderColor = if (badge.isUnlocked) {
+                            EmeraldPulse.copy(alpha = unlockGlowAlpha)
+                        } else {
+                            GlassBorder
                         }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .graphicsLayer {
+                                        if (badge.isUnlocked) {
+                                            scaleX = unlockIconScale
+                                            scaleY = unlockIconScale
+                                        }
+                                    }
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (badge.isUnlocked) EmeraldSoft else TextMuted.copy(alpha = 0.14f)
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = badge.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary
+                                Icon(
+                                    imageVector = if (badge.isUnlocked) Icons.Rounded.EmojiEvents else Icons.Rounded.Lock,
+                                    contentDescription = if (badge.isUnlocked) "Unlocked" else "Locked",
+                                    tint = accent,
+                                    modifier = Modifier.size(24.dp)
                                 )
-                                if (badge.isUnlocked) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Verified,
-                                        contentDescription = "Unlocked",
-                                        tint = EmeraldPulse,
-                                        modifier = Modifier.size(16.dp)
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = badge.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = TextPrimary
+                                    )
+                                    if (badge.isUnlocked) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Verified,
+                                            contentDescription = "Unlocked",
+                                            tint = EmeraldPulse,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = badge.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = accent.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+                                ) {
+                                    val badgeLabel = if (badge.isUnlocked && badge.unlockedDateIso != null) {
+                                        "${badge.progressText} • ${badge.unlockedDateIso}"
+                                    } else {
+                                        badge.progressText
+                                    }
+                                    Text(
+                                        text = badgeLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily
+                                        ),
+                                        color = accent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = badge.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = accent.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
-                            ) {
-                                val badgeLabel = if (badge.isUnlocked && badge.unlockedDateIso != null) {
-                                    "${badge.progressText} • ${badge.unlockedDateIso}"
-                                } else {
-                                    badge.progressText
-                                }
-                                Text(
-                                    text = badgeLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily
-                                    ),
-                                    color = accent,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
                             }
                         }
                     }
@@ -275,6 +318,8 @@ fun AchievementsScreen(
                         MetricBentoTile(
                             label = "Lifetime Active",
                             value = "${milestones.totalLifetimeMinutes}m",
+                            numericValue = milestones.totalLifetimeMinutes,
+                            numericSuffix = "m",
                             subtext = "${milestones.totalSessions} total sessions",
                             accentColor = CyanElectric,
                             icon = {},
@@ -283,6 +328,8 @@ fun AchievementsScreen(
                         MetricBentoTile(
                             label = "Longest Session",
                             value = "${milestones.longestSessionMinutes}m",
+                            numericValue = milestones.longestSessionMinutes,
+                            numericSuffix = "m",
                             subtext = "Single workout peak",
                             accentColor = PurpleGlow,
                             icon = {},
@@ -306,6 +353,8 @@ fun AchievementsScreen(
                         MetricBentoTile(
                             label = "Variety",
                             value = "${milestones.uniqueCategoriesCount}/8",
+                            numericValue = milestones.uniqueCategoriesCount,
+                            numericSuffix = "/8",
                             subtext = milestones.topCategory?.label ?: "No top activity",
                             accentColor = ElectricBlueBright,
                             icon = {},

@@ -143,7 +143,7 @@ fun FitStreakBackdrop(
 fun GlassCard(
     modifier: Modifier = Modifier,
     borderColor: Color = GlassBorder,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = 20.dp,
     contentPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -152,17 +152,24 @@ fun GlassCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberReducedMotion()
 
+    val targetScale = when {
+        reducedMotion -> 1f
+        isPressed -> 0.985f
+        isHovered -> 1.01f
+        else -> 1f
+    }
     val scale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.985f
-            isHovered -> 1.01f
-            else -> 1f
+        targetValue = targetScale,
+        animationSpec = if (reducedMotion) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
         label = "glass_card_scale"
     )
 
@@ -245,15 +252,20 @@ fun FitStreakGradientButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberReducedMotion()
 
     val scale by animateFloatAsState(
         targetValue = when {
-            !enabled -> 1f
+            reducedMotion || !enabled -> 1f
             isPressed -> 0.97f
             isHovered -> 1.02f
             else -> 1f
         },
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reducedMotion) {
+            tween(durationMillis = 0)
+        } else {
+            spring(stiffness = Spring.StiffnessMediumLow)
+        },
         label = "button_scale"
     )
 
@@ -441,12 +453,17 @@ fun AnimatedGoalProgressBar(
     height: Dp = 14.dp,
     completed: Boolean = false
 ) {
+    val reducedMotion = rememberReducedMotion()
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction.coerceIn(0f, 1f),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = if (reducedMotion) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessLow
+            )
+        },
         label = "goal_progress"
     )
 
@@ -485,7 +502,8 @@ fun AnimatedGoalProgressBar(
 @Composable
 fun SmartAlertBanner(
     alert: SmartAlert,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     val (bgColor, borderColor, accentColor, icon) = when (alert.severity) {
         AlertSeverity.WARNING -> Quad(
@@ -508,17 +526,28 @@ fun SmartAlertBanner(
         )
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(18.dp),
-                ambientColor = accentColor.copy(alpha = 0.2f)
+                elevation = if (isHovered && onClick != null) 10.dp else 6.dp,
+                shape = RoundedCornerShape(20.dp),
+                ambientColor = accentColor.copy(alpha = 0.25f)
+            )
+            .hoverable(interactionSource)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                }
             ),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = bgColor,
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(1.dp, if (isHovered && onClick != null) accentColor else borderColor)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -588,6 +617,9 @@ fun MetricBentoTile(
     accentColor: Color,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    numericValue: Int? = null,
+    numericPrefix: String = "",
+    numericSuffix: String = "",
     onClick: (() -> Unit)? = null
 ) {
     GlassCard(
@@ -621,16 +653,27 @@ fun MetricBentoTile(
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        val valueStyle = MaterialTheme.typography.headlineMedium.copy(
+            fontFamily = JetBrainsMonoFontFamily,
+            fontWeight = FontWeight.Bold
         )
+        if (numericValue != null) {
+            AnimatedCounterText(
+                targetValue = numericValue,
+                prefix = numericPrefix,
+                suffix = numericSuffix,
+                style = valueStyle,
+                color = TextPrimary
+            )
+        } else {
+            Text(
+                text = value,
+                style = valueStyle,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = subtext,

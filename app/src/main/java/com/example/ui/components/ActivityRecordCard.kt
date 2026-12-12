@@ -55,7 +55,8 @@ fun ActivityRecordCard(
         modifier = modifier.testTag("activity_card_${record.id}"),
         borderColor = accent.copy(alpha = 0.34f),
         cornerRadius = 20.dp,
-        contentPadding = 14.dp
+        contentPadding = 14.dp,
+        onClick = { onEdit(record) }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

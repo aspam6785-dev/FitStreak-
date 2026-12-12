@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.CategoryBreakdownItem
 import com.example.domain.DailyActivityPoint
+import com.example.model.ActivityCategory
+import com.example.model.CalendarDate
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.CyanSoft
 import com.example.ui.theme.ElectricBlue
@@ -61,21 +63,25 @@ import com.example.ui.theme.TextSecondary
 @Composable
 fun Daily7DayBarChart(
     points: List<DailyActivityPoint>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onFilterByDate: ((CalendarDate) -> Unit)? = null
 ) {
     val maxMinutes = (points.maxOfOrNull { it.minutes } ?: 0).coerceAtLeast(30)
-    var appearTriggered by remember { mutableStateOf(false) }
+    val reducedMotion = rememberReducedMotion()
+    var appearTriggered by remember { mutableStateOf(reducedMotion) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(points) {
+    LaunchedEffect(points, reducedMotion) {
         appearTriggered = true
     }
 
     val appearMultiplier by animateFloatAsState(
         targetValue = if (appearTriggered) 1f else 0f,
-        animationSpec = tween(durationMillis = 520),
+        animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = 520),
         label = "bar_chart_appear"
     )
+
+    val selectedPoint = selectedIndex?.let { points.getOrNull(it) }
 
     GlassCard(
         modifier = modifier,
@@ -92,7 +98,6 @@ fun Daily7DayBarChart(
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary
                 )
-                val selectedPoint = selectedIndex?.let { points.getOrNull(it) }
                 Text(
                     text = if (selectedPoint != null) {
                         "${selectedPoint.date.shortDisplay}: ${selectedPoint.minutes} active min"
@@ -105,20 +110,36 @@ fun Daily7DayBarChart(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = PurpleSoft,
-                border = BorderStroke(1.dp, PurplePrimary.copy(alpha = 0.4f))
-            ) {
-                Text(
-                    text = "${points.sumOf { it.minutes }} min",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = PurpleGlow,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+            if (selectedPoint != null && onFilterByDate != null) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = CyanSoft,
+                    border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.55f)),
+                    modifier = Modifier.clickable { onFilterByDate(selectedPoint.date) }
+                ) {
+                    Text(
+                        text = "Filter Day →",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CyanElectric,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = PurpleSoft,
+                    border = BorderStroke(1.dp, PurplePrimary.copy(alpha = 0.4f))
+                ) {
+                    Text(
+                        text = "${points.sumOf { it.minutes }} min",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = PurpleGlow,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
 
@@ -150,10 +171,14 @@ fun Daily7DayBarChart(
                     val targetRatio = (point.minutes.toFloat() / maxMinutes.toFloat()).coerceIn(0f, 1f)
                     val animatedRatio by animateFloatAsState(
                         targetValue = targetRatio * appearMultiplier,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        ),
+                        animationSpec = if (reducedMotion) {
+                            tween(0)
+                        } else {
+                            spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessLow
+                            )
+                        },
                         label = "bar_${point.date.isoString}"
                     )
                     val isSelected = selectedIndex == index
@@ -242,19 +267,21 @@ fun Daily7DayBarChart(
 fun CategoryDoughnutChart(
     breakdown: List<CategoryBreakdownItem>,
     totalMinutes: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onFilterByCategory: ((ActivityCategory) -> Unit)? = null
 ) {
-    var appearTriggered by remember { mutableStateOf(false) }
+    val reducedMotion = rememberReducedMotion()
+    var appearTriggered by remember { mutableStateOf(reducedMotion) }
     var focusedIndex by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(breakdown) {
+    LaunchedEffect(breakdown, reducedMotion) {
         appearTriggered = true
         focusedIndex = null
     }
 
     val sweepProgress by animateFloatAsState(
         targetValue = if (appearTriggered) 1f else 0f,
-        animationSpec = tween(durationMillis = 620),
+        animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = 620),
         label = "doughnut_sweep"
     )
 
@@ -267,30 +294,41 @@ fun CategoryDoughnutChart(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Activity Distribution",
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Minutes by activity type (7 days)",
+                    text = "Tap a category to inspect or filter",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            if (focusedIndex != null && breakdown.getOrNull(focusedIndex!!) != null) {
-                val item = breakdown[focusedIndex!!]
+            val headerItem = focusedIndex?.let { breakdown.getOrNull(it) }
+            if (headerItem != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = CyanSoft,
-                    border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.45f))
+                    border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.55f)),
+                    modifier = if (onFilterByCategory != null) {
+                        Modifier.clickable { onFilterByCategory(headerItem.category) }
+                    } else {
+                        Modifier
+                    }
                 ) {
                     Text(
-                        text = "${item.category.label}: ${(item.percentage * 100).toInt()}%",
+                        text = if (onFilterByCategory != null) {
+                            "${headerItem.category.label} ${(headerItem.percentage * 100).toInt()}% • Filter →"
+                        } else {
+                            "${headerItem.category.label}: ${(headerItem.percentage * 100).toInt()}%"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = CyanElectric,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                     )
                 }
             }

@@ -59,17 +59,22 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.ActivitySuggestion
 import com.example.domain.WeeklyAchievementStatus
+import com.example.model.ActivityCategory
 import com.example.model.ActivityRecord
+import com.example.model.CalendarDate
 import com.example.ui.FitStreakUiState
 import com.example.ui.components.ActivityRecordCard
+import com.example.ui.components.AnimatedCounterText
 import com.example.ui.components.AnimatedGoalProgressBar
 import com.example.ui.components.CategoryDoughnutChart
 import com.example.ui.components.Daily7DayBarChart
+import com.example.ui.components.DashboardSkeletonLoader
 import com.example.ui.components.FitStreakBrandHeader
 import com.example.ui.components.FitStreakGradientButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MetricBentoTile
 import com.example.ui.components.SmartAlertBanner
+import com.example.ui.components.StaggeredEntrance
 import com.example.ui.theme.AmberStreak
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.CyanSoft
@@ -97,6 +102,8 @@ fun DashboardScreen(
     onNavigateToHistory: () -> Unit,
     onNavigateToGoals: () -> Unit,
     onNavigateToAchievements: () -> Unit,
+    onFilterHistoryByCategory: (ActivityCategory) -> Unit,
+    onFilterHistoryByDate: (CalendarDate) -> Unit,
     onEditActivity: (ActivityRecord) -> Unit,
     onDeleteActivity: (ActivityRecord) -> Unit,
     onLoadSampleData: () -> Unit,
@@ -112,6 +119,15 @@ fun DashboardScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 700.dp
 
+        if (uiState.isLoading) {
+            DashboardSkeletonLoader(
+                modifier = Modifier
+                    .widthIn(max = 1120.dp)
+                    .align(Alignment.TopCenter)
+            )
+            return@BoxWithConstraints
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -121,7 +137,9 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                FitStreakBrandHeader(streakDays = metrics.currentStreakDays)
+                StaggeredEntrance(index = 0) {
+                    FitStreakBrandHeader(streakDays = metrics.currentStreakDays)
+                }
             }
 
             // V2 Gradient Quick Action Row
@@ -180,6 +198,13 @@ fun DashboardScreen(
             items(metrics.smartAlerts, key = { it.id }) { alert ->
                 SmartAlertBanner(
                     alert = alert,
+                    onClick = {
+                        if (alert.id == "inactive_3_days") {
+                            onNavigateToAdd()
+                        } else {
+                            onNavigateToGoals()
+                        }
+                    },
                     modifier = Modifier.testTag("smart_alert_${alert.id}")
                 )
             }
@@ -188,98 +213,17 @@ fun DashboardScreen(
             // Total Active Minutes, Unique Active Days, Avg Min/Active Day,
             // Activity Streak, Remaining Goal Minutes
             item {
-                if (isWide) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        MetricBentoTile(
-                            label = "Total Active",
-                            value = "${metrics.totalWeeklyMinutes}m",
-                            subtext = "Last 7 days",
-                            accentColor = PurpleGlow,
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Timer,
-                                    contentDescription = null,
-                                    tint = PurpleGlow,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricBentoTile(
-                            label = "Active Days",
-                            value = "${metrics.activeDaysLast7Days}/7",
-                            subtext = "Unique days",
-                            accentColor = ElectricBlueBright,
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.CalendarToday,
-                                    contentDescription = null,
-                                    tint = ElectricBlueBright,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricBentoTile(
-                            label = "Avg / Active Day",
-                            value = "${summary.avgMinutesPerActiveDay}m",
-                            subtext = "${summary.sessionsCount} sessions",
-                            accentColor = CyanElectric,
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Speed,
-                                    contentDescription = null,
-                                    tint = CyanElectric,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricBentoTile(
-                            label = "Remaining Goal",
-                            value = if (metrics.isGoalCompleted) "0m" else "${metrics.remainingMinutes}m",
-                            subtext = if (metrics.isGoalCompleted) "Goal met!" else "Of ${metrics.weeklyGoalMinutes}m goal",
-                            accentColor = if (metrics.isGoalCompleted) EmeraldPulse else ElectricBlueBright,
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.HourglassBottom,
-                                    contentDescription = null,
-                                    tint = if (metrics.isGoalCompleted) EmeraldPulse else ElectricBlueBright,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            onClick = onNavigateToGoals,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricBentoTile(
-                            label = "Activity Streak",
-                            value = "${metrics.currentStreakDays}d",
-                            subtext = "Best: ${metrics.bestStreakDays}d",
-                            accentColor = AmberStreak,
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.LocalFireDepartment,
-                                    contentDescription = null,
-                                    tint = AmberStreak,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            onClick = onNavigateToAchievements,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StaggeredEntrance(index = 1) {
+                    if (isWide) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             MetricBentoTile(
                                 label = "Total Active",
                                 value = "${metrics.totalWeeklyMinutes}m",
+                                numericValue = metrics.totalWeeklyMinutes,
+                                numericSuffix = "m",
                                 subtext = "Last 7 days",
                                 accentColor = PurpleGlow,
                                 icon = {
@@ -290,11 +234,14 @@ fun DashboardScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
+                                onClick = onNavigateToHistory,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricBentoTile(
                                 label = "Active Days",
                                 value = "${metrics.activeDaysLast7Days}/7",
+                                numericValue = metrics.activeDaysLast7Days,
+                                numericSuffix = "/7",
                                 subtext = "Unique days",
                                 accentColor = ElectricBlueBright,
                                 icon = {
@@ -305,16 +252,14 @@ fun DashboardScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
+                                onClick = onNavigateToHistory,
                                 modifier = Modifier.weight(1f)
                             )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
                             MetricBentoTile(
                                 label = "Avg / Active Day",
                                 value = "${summary.avgMinutesPerActiveDay}m",
+                                numericValue = summary.avgMinutesPerActiveDay,
+                                numericSuffix = "m",
                                 subtext = "${summary.sessionsCount} sessions",
                                 accentColor = CyanElectric,
                                 icon = {
@@ -325,11 +270,32 @@ fun DashboardScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
+                                onClick = onNavigateToHistory,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MetricBentoTile(
+                                label = "Remaining Goal",
+                                value = if (metrics.isGoalCompleted) "0m" else "${metrics.remainingMinutes}m",
+                                numericValue = if (metrics.isGoalCompleted) 0 else metrics.remainingMinutes,
+                                numericSuffix = "m",
+                                subtext = if (metrics.isGoalCompleted) "Goal met!" else "Of ${metrics.weeklyGoalMinutes}m goal",
+                                accentColor = if (metrics.isGoalCompleted) EmeraldPulse else ElectricBlueBright,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.HourglassBottom,
+                                        contentDescription = null,
+                                        tint = if (metrics.isGoalCompleted) EmeraldPulse else ElectricBlueBright,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                onClick = onNavigateToGoals,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricBentoTile(
                                 label = "Activity Streak",
                                 value = "${metrics.currentStreakDays}d",
+                                numericValue = metrics.currentStreakDays,
+                                numericSuffix = "d",
                                 subtext = "Best: ${metrics.bestStreakDays}d",
                                 accentColor = AmberStreak,
                                 icon = {
@@ -344,13 +310,102 @@ fun DashboardScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                MetricBentoTile(
+                                    label = "Total Active",
+                                    value = "${metrics.totalWeeklyMinutes}m",
+                                    numericValue = metrics.totalWeeklyMinutes,
+                                    numericSuffix = "m",
+                                    subtext = "Last 7 days",
+                                    accentColor = PurpleGlow,
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Timer,
+                                            contentDescription = null,
+                                            tint = PurpleGlow,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    onClick = onNavigateToHistory,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                MetricBentoTile(
+                                    label = "Active Days",
+                                    value = "${metrics.activeDaysLast7Days}/7",
+                                    numericValue = metrics.activeDaysLast7Days,
+                                    numericSuffix = "/7",
+                                    subtext = "Unique days",
+                                    accentColor = ElectricBlueBright,
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CalendarToday,
+                                            contentDescription = null,
+                                            tint = ElectricBlueBright,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    onClick = onNavigateToHistory,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                MetricBentoTile(
+                                    label = "Avg / Active Day",
+                                    value = "${summary.avgMinutesPerActiveDay}m",
+                                    numericValue = summary.avgMinutesPerActiveDay,
+                                    numericSuffix = "m",
+                                    subtext = "${summary.sessionsCount} sessions",
+                                    accentColor = CyanElectric,
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Speed,
+                                            contentDescription = null,
+                                            tint = CyanElectric,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    onClick = onNavigateToHistory,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                MetricBentoTile(
+                                    label = "Activity Streak",
+                                    value = "${metrics.currentStreakDays}d",
+                                    numericValue = metrics.currentStreakDays,
+                                    numericSuffix = "d",
+                                    subtext = "Best: ${metrics.bestStreakDays}d",
+                                    accentColor = AmberStreak,
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = AmberStreak,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    onClick = onNavigateToAchievements,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
                 }
             }
 
             // Weekly Goal Progress Visualization + Remaining Minutes
             item {
-                GlassCard(borderColor = PurplePrimary.copy(alpha = 0.45f)) {
+                StaggeredEntrance(index = 2) {
+                    GlassCard(
+                        borderColor = PurplePrimary.copy(alpha = 0.45f),
+                        onClick = onNavigateToGoals
+                    ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -392,8 +447,9 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${metrics.progressPercent}% completed",
+                        AnimatedCounterText(
+                            targetValue = metrics.progressPercent,
+                            suffix = "% completed",
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Bold
@@ -424,33 +480,42 @@ fun DashboardScreen(
                             )
                         }
                     }
+                    }
                 }
             }
 
             // Charts: Weekly Activity Bar Chart (7 Calendar Days) & Activity Category Doughnut Chart
             item {
-                if (isWide) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Daily7DayBarChart(
-                            points = metrics.dailyPoints,
-                            modifier = Modifier.weight(1f)
-                        )
-                        CategoryDoughnutChart(
-                            breakdown = metrics.categoryBreakdown,
-                            totalMinutes = metrics.totalWeeklyMinutes,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Daily7DayBarChart(points = metrics.dailyPoints)
-                        CategoryDoughnutChart(
-                            breakdown = metrics.categoryBreakdown,
-                            totalMinutes = metrics.totalWeeklyMinutes
-                        )
+                StaggeredEntrance(index = 3) {
+                    if (isWide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Daily7DayBarChart(
+                                points = metrics.dailyPoints,
+                                onFilterByDate = onFilterHistoryByDate,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CategoryDoughnutChart(
+                                breakdown = metrics.categoryBreakdown,
+                                totalMinutes = metrics.totalWeeklyMinutes,
+                                onFilterByCategory = onFilterHistoryByCategory,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Daily7DayBarChart(
+                                points = metrics.dailyPoints,
+                                onFilterByDate = onFilterHistoryByDate
+                            )
+                            CategoryDoughnutChart(
+                                breakdown = metrics.categoryBreakdown,
+                                totalMinutes = metrics.totalWeeklyMinutes,
+                                onFilterByCategory = onFilterHistoryByCategory
+                            )
+                        }
                     }
                 }
             }
