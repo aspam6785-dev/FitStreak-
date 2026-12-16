@@ -27,9 +27,11 @@ import com.example.model.ActivityCategory
 import com.example.model.ActivityRecord
 import com.example.ui.ActivityDraftPrefill
 import com.example.ui.components.ActivityFormContent
+import com.example.ui.components.LocalBottomOverlayPadding
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.fitStreakTypography
 
 @Composable
 fun AddEditActivityScreen(
@@ -47,7 +49,9 @@ fun AddEditActivityScreen(
     ) -> ValidationResult,
     onCancelEdit: () -> Unit,
     onNavigateAfterEdit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    defaultCategory: ActivityCategory = ActivityCategory.WALKING,
+    defaultEnergyRating: Int = 4
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -55,7 +59,12 @@ fun AddEditActivityScreen(
                 .fillMaxSize()
                 .widthIn(max = 760.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 16.dp,
+                end = 16.dp,
+                bottom = LocalBottomOverlayPadding.current
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -67,7 +76,7 @@ fun AddEditActivityScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (editingRecord != null) "Edit Activity" else "Add Activity",
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.fitStreakTypography.screenHeading,
                             color = TextPrimary
                         )
                         Text(
@@ -76,7 +85,7 @@ fun AddEditActivityScreen(
                             } else {
                                 "Log a movement session to keep your streak alive"
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.fitStreakTypography.secondaryDescription,
                             color = TextMuted
                         )
                     }
@@ -114,7 +123,9 @@ fun AddEditActivityScreen(
                         if (editingRecord != null) {
                             onNavigateAfterEdit()
                         }
-                    }
+                    },
+                    defaultCategory = defaultCategory,
+                    defaultEnergyRating = defaultEnergyRating
                 )
             }
 

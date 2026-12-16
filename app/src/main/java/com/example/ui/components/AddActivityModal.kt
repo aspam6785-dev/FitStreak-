@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,8 +24,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -45,7 +48,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
@@ -60,14 +62,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -84,14 +87,12 @@ import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.EmeraldPulse
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.GlassBorder
-import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.NavyBase
-import com.example.ui.theme.NavySurface
-import com.example.ui.theme.NavySurfaceElevated
 import com.example.ui.theme.PurplePrimary
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.fitStreakPalette
+import com.example.ui.theme.fitStreakTypography
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -111,22 +112,31 @@ fun ActivityFormContent(
     ) -> ValidationResult,
     onCancel: (() -> Unit)?,
     onSavedSuccess: (ActivityRecord) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    defaultCategory: ActivityCategory = ActivityCategory.WALKING,
+    defaultEnergyRating: Int = 4
 ) {
     val today = remember { CalendarDate.today() }
 
-    var titleInput by remember(editingRecord?.id, draftPrefill) {
+    var titleInput by rememberSaveable(editingRecord?.id, draftPrefill?.title) {
         mutableStateOf(editingRecord?.title ?: draftPrefill?.title ?: "")
     }
-    var dateInput by remember(editingRecord?.id) {
+    var dateInput by rememberSaveable(editingRecord?.id) {
         mutableStateOf(editingRecord?.date?.isoString ?: today.isoString)
     }
-    var selectedCategory by remember(editingRecord?.id, draftPrefill) {
-        mutableStateOf<ActivityCategory?>(
-            editingRecord?.category ?: draftPrefill?.category ?: ActivityCategory.WALKING
+    var selectedCategoryName by rememberSaveable(
+        editingRecord?.id,
+        draftPrefill?.category?.name,
+        defaultCategory.name
+    ) {
+        mutableStateOf(
+            (editingRecord?.category ?: draftPrefill?.category ?: defaultCategory).name
         )
     }
-    var minutesInput by remember(editingRecord?.id, draftPrefill) {
+    var selectedCategory by remember(selectedCategoryName) {
+        mutableStateOf<ActivityCategory?>(ActivityCategory.fromName(selectedCategoryName))
+    }
+    var minutesInput by rememberSaveable(editingRecord?.id, draftPrefill?.minutes) {
         mutableStateOf(
             when {
                 editingRecord != null -> editingRecord.minutes.toString()
@@ -135,8 +145,8 @@ fun ActivityFormContent(
             }
         )
     }
-    var energyRating by remember(editingRecord?.id) {
-        mutableIntStateOf(editingRecord?.energyRating ?: 4)
+    var energyRating by rememberSaveable(editingRecord?.id, defaultEnergyRating) {
+        mutableIntStateOf(editingRecord?.energyRating ?: defaultEnergyRating.coerceIn(1, 5))
     }
 
     var dateError by remember { mutableStateOf<String?>(null) }
@@ -144,9 +154,9 @@ fun ActivityFormContent(
     var minutesError by remember { mutableStateOf<String?>(null) }
     var energyError by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(editingRecord?.id) {
+    LaunchedEffect(editingRecord?.id, draftPrefill) {
         dateError = null
         categoryError = null
         minutesError = null
@@ -171,7 +181,7 @@ fun ActivityFormContent(
                 TextButton(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            val picked = CalendarDate.fromEpochDay(millis / 86_400_000L)
+                            val picked = CalendarDate.fromEpochDay(CalendarDate.epochDayFromUtcMillis(millis))
                             dateInput = picked.isoString
                             dateError = null
                         }
@@ -228,7 +238,7 @@ fun ActivityFormContent(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = successMessage.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.fitStreakTypography.alertMessage,
                             color = TextPrimary
                         )
                     }
@@ -240,7 +250,7 @@ fun ActivityFormContent(
         GlassCard {
             Text(
                 text = "Session Details",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.fitStreakTypography.cardHeading,
                 color = TextPrimary
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -328,13 +338,13 @@ fun ActivityFormContent(
         GlassCard {
             Text(
                 text = "Activity Category *",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.fitStreakTypography.cardHeading,
                 color = TextPrimary
             )
             if (categoryError != null) {
                 Text(
                     text = categoryError.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.fitStreakTypography.secondaryDescription,
                     color = CoralAlert,
                     modifier = Modifier.padding(top = 4.dp)
                 )
@@ -358,7 +368,7 @@ fun ActivityFormContent(
                         color = if (isSelected) {
                             category.accentColor.copy(alpha = 0.24f)
                         } else {
-                            NavySurfaceElevated
+                            Color(0x1CFFFFFF)
                         },
                         border = BorderStroke(
                             width = if (isSelected) 1.5.dp else 1.dp,
@@ -371,6 +381,7 @@ fun ActivityFormContent(
                             }
                             .minimumInteractiveComponentSize()
                             .clickable {
+                                selectedCategoryName = category.name
                                 selectedCategory = category
                                 categoryError = null
                                 successMessage = null
@@ -390,7 +401,9 @@ fun ActivityFormContent(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = category.label,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.fitStreakTypography.chipLabel.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
                                 color = if (isSelected) TextPrimary else TextSecondary
                             )
                         }
@@ -403,7 +416,7 @@ fun ActivityFormContent(
         GlassCard {
             Text(
                 text = "Duration & Energy",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.fitStreakTypography.cardHeading,
                 color = TextPrimary
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -461,14 +474,14 @@ fun ActivityFormContent(
             ) {
                 Text(
                     text = "Energy After Activity (1–5) *",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.fitStreakTypography.kpiLabel.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = TextPrimary
                 )
                 Text(
                     text = "$energyRating / 5",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = JetBrainsMonoFontFamily
-                    ),
+                    style = MaterialTheme.fitStreakTypography.metricInline,
                     color = AmberStreak
                 )
             }
@@ -476,7 +489,7 @@ fun ActivityFormContent(
             if (energyError != null) {
                 Text(
                     text = energyError.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.fitStreakTypography.secondaryDescription,
                     color = CoralAlert
                 )
             }
@@ -491,7 +504,7 @@ fun ActivityFormContent(
                     val selected = energyRating == level
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (selected) AmberStreak.copy(alpha = 0.22f) else NavySurfaceElevated,
+                        color = if (selected) AmberStreak.copy(alpha = 0.22f) else Color(0x1CFFFFFF),
                         border = BorderStroke(
                             width = if (selected) 1.5.dp else 1.dp,
                             color = if (selected) AmberStreak else GlassBorder
@@ -520,9 +533,7 @@ fun ActivityFormContent(
                             Spacer(modifier = Modifier.width(2.dp))
                             Text(
                                 text = "$level",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = JetBrainsMonoFontFamily
-                                ),
+                                style = MaterialTheme.fitStreakTypography.metricInline,
                                 color = if (selected) AmberStreak else TextSecondary
                             )
                         }
@@ -537,15 +548,18 @@ fun ActivityFormContent(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (onCancel != null) {
-                OutlinedButton(
+                FitStreakGlassButton(
                     onClick = onCancel,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, GlassBorder),
+                    accentGlow = CyanElectric,
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
                 ) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.fitStreakTypography.buttonLabel,
+                        color = TextSecondary
+                    )
                 }
             }
 
@@ -596,7 +610,7 @@ fun ActivityFormContent(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (editingRecord != null) "Update Activity" else "Save Activity",
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.fitStreakTypography.buttonLabel
                 )
             }
         }
@@ -618,11 +632,14 @@ fun AnimatedAddActivityModal(
         energyRating: Int,
         isSample: Boolean,
         createdAt: Long
-    ) -> ValidationResult
+    ) -> ValidationResult,
+    defaultCategory: ActivityCategory = ActivityCategory.WALKING,
+    defaultEnergyRating: Int = 4
 ) {
     if (!visible) return
 
     val reducedMotion = rememberReducedMotion()
+    val palette = MaterialTheme.fitStreakPalette
     var animateContent by remember { mutableStateOf(reducedMotion) }
 
     LaunchedEffect(Unit) {
@@ -636,8 +653,10 @@ fun AnimatedAddActivityModal(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xAA040711))
+                .background(if (palette.isDark) Color(0xAA040711) else Color(0x660F172A))
                 .clickable(onClick = onDismiss)
+                .systemBarsPadding()
+                .imePadding()
                 .padding(horizontal = 14.dp, vertical = 20.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -656,29 +675,46 @@ fun AnimatedAddActivityModal(
                     fadeOut(tween(150)) + scaleOut(targetScale = 0.95f)
                     )
             ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = NavySurface,
-                    border = BorderStroke(
-                        1.2.dp,
-                        Brush.linearGradient(
-                            listOf(PurplePrimary.copy(alpha = 0.7f), ElectricBlue.copy(alpha = 0.55f), CyanElectric.copy(alpha = 0.5f))
-                        )
-                    ),
+                val modalShape = RoundedCornerShape(26.dp)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 600.dp)
                         .heightIn(max = 760.dp)
-                        .shadow(24.dp, RoundedCornerShape(24.dp), ambientColor = PurplePrimary.copy(alpha = 0.35f))
                         .clickable(enabled = false, onClick = {})
+                        .background(
+                            brush = Brush.linearGradient(
+                                colors = if (palette.isDark) {
+                                    listOf(
+                                        Color(0xD90A1228),
+                                        Color(0xCC0D1836),
+                                        Color(0xD9080D1C)
+                                    )
+                                } else {
+                                    listOf(
+                                        Color(0xF5FFFFFF),
+                                        Color(0xF0F1F5FF),
+                                        Color(0xF5F8FAFF)
+                                    )
+                                }
+                            ),
+                            shape = modalShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    palette.glassCardHighlight,
+                                    palette.accentPrimary.copy(alpha = 0.55f),
+                                    CyanElectric.copy(alpha = 0.45f)
+                                )
+                            ),
+                            shape = modalShape
+                        )
                         .testTag("add_activity_modal")
                 ) {
                     Column(
-                        modifier = Modifier
-                            .background(
-                                Brush.verticalGradient(listOf(NavySurface, NavyBase))
-                            )
-                            .padding(16.dp)
+                        modifier = Modifier.padding(16.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -688,12 +724,12 @@ fun AnimatedAddActivityModal(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (editingRecord != null) "Edit Activity" else "Quick Log Activity",
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    style = MaterialTheme.fitStreakTypography.screenHeading,
                                     color = TextPrimary
                                 )
                                 Text(
                                     text = "Updates stats, charts, and smart alerts immediately",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.fitStreakTypography.secondaryDescription,
                                     color = CyanElectric
                                 )
                             }
@@ -724,7 +760,9 @@ fun AnimatedAddActivityModal(
                                 showInlineSuccessBanner = false,
                                 onSave = onSave,
                                 onCancel = onDismiss,
-                                onSavedSuccess = { onDismiss() }
+                                onSavedSuccess = { onDismiss() },
+                                defaultCategory = defaultCategory,
+                                defaultEnergyRating = defaultEnergyRating
                             )
                         }
                     }

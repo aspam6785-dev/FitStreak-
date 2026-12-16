@@ -1,13 +1,18 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,13 +27,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,15 +55,71 @@ import com.example.domain.DailyActivityPoint
 import com.example.model.ActivityCategory
 import com.example.model.CalendarDate
 import com.example.ui.theme.CyanElectric
-import com.example.ui.theme.CyanSoft
 import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.GlassBorder
+import com.example.ui.theme.GlassBorderSubtle
 import com.example.ui.theme.PurpleGlow
 import com.example.ui.theme.PurplePrimary
-import com.example.ui.theme.PurpleSoft
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.fitStreakTypography
+
+@Composable
+private fun FrostedTooltipPill(
+    text: String,
+    accentColor: Color = CyanElectric,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0x30FFFFFF),
+                        accentColor.copy(alpha = 0.20f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0x4DFFFFFF), accentColor.copy(alpha = 0.55f))
+                ),
+                shape = shape
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .compatBlur(radius = 12.dp)
+                .background(Color(0x14FFFFFF))
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.fitStreakTypography.chartTooltip,
+            color = accentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        )
+    }
+}
 
 @Composable
 fun Daily7DayBarChart(
@@ -69,7 +130,7 @@ fun Daily7DayBarChart(
     val maxMinutes = (points.maxOfOrNull { it.minutes } ?: 0).coerceAtLeast(30)
     val reducedMotion = rememberReducedMotion()
     var appearTriggered by remember { mutableStateOf(reducedMotion) }
-    var selectedIndex by remember { mutableStateOf<Int?>(null) }
+    var selectedIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(points, reducedMotion) {
         appearTriggered = true
@@ -85,7 +146,9 @@ fun Daily7DayBarChart(
 
     GlassCard(
         modifier = modifier,
-        borderColor = ElectricBlue.copy(alpha = 0.35f)
+        borderColor = GlassBorder,
+        accentTint = ElectricBlue,
+        cornerRadius = 24.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -95,8 +158,10 @@ fun Daily7DayBarChart(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Weekly Activity Chart",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary
+                    style = MaterialTheme.fitStreakTypography.chartTitle,
+                    color = TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = if (selectedPoint != null) {
@@ -104,46 +169,44 @@ fun Daily7DayBarChart(
                     } else {
                         "Last 7 calendar days (tap a bar)"
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.fitStreakTypography.secondaryDescription,
                     color = if (selectedPoint != null) CyanElectric else TextMuted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             if (selectedPoint != null && onFilterByDate != null) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = CyanSoft,
-                    border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.55f)),
-                    modifier = Modifier.clickable { onFilterByDate(selectedPoint.date) }
-                ) {
-                    Text(
-                        text = "Filter Day →",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = CyanElectric,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
+                FrostedTooltipPill(
+                    text = "Filter Day →",
+                    accentColor = CyanElectric,
+                    onClick = { onFilterByDate(selectedPoint.date) }
+                )
             } else {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = PurpleSoft,
-                    border = BorderStroke(1.dp, PurplePrimary.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = "${points.sumOf { it.minutes }} min",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = PurpleGlow,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                FrostedTooltipPill(
+                    text = "${points.sumOf { it.minutes }} min",
+                    accentColor = PurpleGlow
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = selectedPoint != null,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150))
+        ) {
+            if (selectedPoint != null) {
+                Box(modifier = Modifier.padding(top = 10.dp)) {
+                    FrostedTooltipPill(
+                        text = "${selectedPoint.date.dayOfWeekShort()}, ${selectedPoint.date.shortDisplay} • ${selectedPoint.minutes} min logged",
+                        accentColor = CyanElectric,
+                        onClick = onFilterByDate?.let { fn -> { fn(selectedPoint.date) } }
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         if (points.all { it.minutes == 0 }) {
             Box(
@@ -154,7 +217,7 @@ fun Daily7DayBarChart(
             ) {
                 Text(
                     text = "No minutes logged in the last 7 days yet.\nTap Log Activity to chart your daily streak.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.fitStreakTypography.body,
                     color = TextMuted,
                     textAlign = TextAlign.Center
                 )
@@ -163,8 +226,8 @@ fun Daily7DayBarChart(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .height(178.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 points.forEachIndexed { index, point ->
@@ -182,12 +245,16 @@ fun Daily7DayBarChart(
                         label = "bar_${point.date.isoString}"
                     )
                     val isSelected = selectedIndex == index
+                    val interactionSource = remember { MutableInteractionSource() }
 
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current
+                            ) {
                                 selectedIndex = if (isSelected) null else index
                             }
                             .padding(vertical = 2.dp),
@@ -196,8 +263,7 @@ fun Daily7DayBarChart(
                     ) {
                         Text(
                             text = if (point.minutes > 0) "${point.minutes}" else "-",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
+                            style = MaterialTheme.fitStreakTypography.chartAxisLabel.copy(
                                 fontWeight = if (point.isToday || isSelected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = when {
@@ -205,7 +271,8 @@ fun Daily7DayBarChart(
                                 point.isToday -> CyanElectric
                                 else -> TextSecondary
                             },
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Box(
@@ -216,25 +283,42 @@ fun Daily7DayBarChart(
                         ) {
                             Canvas(
                                 modifier = Modifier
-                                    .fillMaxWidth(0.62f)
+                                    .fillMaxWidth(0.64f)
                                     .height(106.dp)
                             ) {
+                                // Translucent glass track behind each bar
                                 drawRoundRect(
-                                    color = Color(0x2664748B),
+                                    color = Color(0x1EFFFFFF),
                                     topLeft = Offset.Zero,
                                     size = size,
                                     cornerRadius = CornerRadius(14f, 14f)
                                 )
+                                drawRoundRect(
+                                    color = Color(0x18FFFFFF),
+                                    topLeft = Offset.Zero,
+                                    size = size,
+                                    cornerRadius = CornerRadius(14f, 14f),
+                                    style = Stroke(width = 1.dp.toPx())
+                                )
                                 if (animatedRatio > 0f) {
-                                    val barHeight = (size.height * animatedRatio).coerceAtLeast(8f)
+                                    val barHeight = (size.height * animatedRatio).coerceAtLeast(10f)
                                     val topY = size.height - barHeight
+                                    val glowColor = if (isSelected || point.isToday) CyanElectric else PurplePrimary
+                                    // Soft neon glow aura around active bar
+                                    drawRoundRect(
+                                        color = glowColor.copy(alpha = if (isSelected) 0.34f else 0.18f),
+                                        topLeft = Offset(-3.dp.toPx(), (topY - 2.dp.toPx()).coerceAtLeast(0f)),
+                                        size = Size(size.width + 6.dp.toPx(), (barHeight + 4.dp.toPx()).coerceAtMost(size.height)),
+                                        cornerRadius = CornerRadius(16f, 16f)
+                                    )
                                     val brush = when {
                                         isSelected -> Brush.verticalGradient(listOf(CyanElectric, ElectricBlue))
                                         point.isToday -> Brush.verticalGradient(listOf(CyanElectric, PurplePrimary))
                                         else -> Brush.verticalGradient(
                                             listOf(
-                                                PurplePrimary.copy(alpha = 0.92f),
-                                                ElectricBlue.copy(alpha = 0.78f)
+                                                PurpleGlow,
+                                                PurplePrimary.copy(alpha = 0.88f),
+                                                ElectricBlue.copy(alpha = 0.82f)
                                             )
                                         )
                                     }
@@ -244,18 +328,38 @@ fun Daily7DayBarChart(
                                         size = Size(size.width, barHeight),
                                         cornerRadius = CornerRadius(14f, 14f)
                                     )
+                                    // Subtle inner top specular reflection on bar
+                                    drawRoundRect(
+                                        color = Color(0x45FFFFFF),
+                                        topLeft = Offset(1.dp.toPx(), topY + 1.dp.toPx()),
+                                        size = Size((size.width - 2.dp.toPx()).coerceAtLeast(2f), (barHeight * 0.18f).coerceAtMost(8f)),
+                                        cornerRadius = CornerRadius(10f, 10f)
+                                    )
                                 }
                             }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = if (point.isToday) "Today" else point.dayLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = if (point.isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (point.isToday || isSelected) CyanElectric else TextMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = point.dayLabel,
+                                style = MaterialTheme.fitStreakTypography.chartAxisLabel,
+                                fontWeight = if (point.isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (point.isToday || isSelected) CyanElectric else TextMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .clip(CircleShape)
+                                    .background(if (point.isToday) CyanElectric else Color.Transparent)
+                            )
+                        }
                     }
                 }
             }
@@ -272,7 +376,7 @@ fun CategoryDoughnutChart(
 ) {
     val reducedMotion = rememberReducedMotion()
     var appearTriggered by remember { mutableStateOf(reducedMotion) }
-    var focusedIndex by remember { mutableStateOf<Int?>(null) }
+    var focusedIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(breakdown, reducedMotion) {
         appearTriggered = true
@@ -287,7 +391,9 @@ fun CategoryDoughnutChart(
 
     GlassCard(
         modifier = modifier,
-        borderColor = PurplePrimary.copy(alpha = 0.35f)
+        borderColor = GlassBorder,
+        accentTint = PurplePrimary,
+        cornerRadius = 24.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -297,40 +403,29 @@ fun CategoryDoughnutChart(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Activity Distribution",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.fitStreakTypography.chartTitle,
                     color = TextPrimary
                 )
                 Text(
                     text = "Tap a category to inspect or filter",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.fitStreakTypography.secondaryDescription,
                     color = TextMuted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             val headerItem = focusedIndex?.let { breakdown.getOrNull(it) }
             if (headerItem != null) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = CyanSoft,
-                    border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.55f)),
-                    modifier = if (onFilterByCategory != null) {
-                        Modifier.clickable { onFilterByCategory(headerItem.category) }
+                Spacer(modifier = Modifier.width(8.dp))
+                FrostedTooltipPill(
+                    text = if (onFilterByCategory != null) {
+                        "${headerItem.category.label} ${(headerItem.percentage * 100).toInt()}% • Filter →"
                     } else {
-                        Modifier
-                    }
-                ) {
-                    Text(
-                        text = if (onFilterByCategory != null) {
-                            "${headerItem.category.label} ${(headerItem.percentage * 100).toInt()}% • Filter →"
-                        } else {
-                            "${headerItem.category.label}: ${(headerItem.percentage * 100).toInt()}%"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyanElectric,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
+                        "${headerItem.category.label}: ${(headerItem.percentage * 100).toInt()}%"
+                    },
+                    accentColor = CyanElectric,
+                    onClick = onFilterByCategory?.let { fn -> { fn(headerItem.category) } }
+                )
             }
         }
 
@@ -345,7 +440,7 @@ fun CategoryDoughnutChart(
             ) {
                 Text(
                     text = "Log any activity to see your category distribution.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.fitStreakTypography.body,
                     color = TextMuted,
                     textAlign = TextAlign.Center
                 )
@@ -354,21 +449,22 @@ fun CategoryDoughnutChart(
             val focusedItem = focusedIndex?.let { breakdown.getOrNull(it) }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val stackVertically = maxWidth < 310.dp
+                val stackVertically = maxWidth < 320.dp
 
                 val doughnutBlock: @Composable () -> Unit = {
                     Box(
-                        modifier = Modifier.size(126.dp),
+                        modifier = Modifier.size(128.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.size(118.dp)) {
-                            val baseStroke = 21.dp.toPx()
+                        Canvas(modifier = Modifier.size(120.dp)) {
+                            val baseStroke = 20.dp.toPx()
                             val diameter = size.minDimension - baseStroke
                             val topLeft = Offset(baseStroke / 2f, baseStroke / 2f)
                             val arcSize = Size(diameter, diameter)
 
+                            // Translucent frosted track ring
                             drawArc(
-                                color = Color(0x2464748B),
+                                color = Color(0x1EFFFFFF),
                                 startAngle = 0f,
                                 sweepAngle = 360f,
                                 useCenter = false,
@@ -386,6 +482,19 @@ fun CategoryDoughnutChart(
                                 val alpha = if (focusedIndex == null || isFocused) 1f else 0.35f
                                 val strokeW = if (isFocused) baseStroke + 4.dp.toPx() else baseStroke
 
+                                // Soft neon glow halo behind focused/active slice
+                                if (focusedIndex == null || isFocused) {
+                                    drawArc(
+                                        color = item.category.accentColor.copy(alpha = if (isFocused) 0.35f else 0.16f),
+                                        startAngle = startAngle + gap / 2f,
+                                        sweepAngle = effectiveSweep,
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = Stroke(width = strokeW + 7.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                }
+
                                 drawArc(
                                     color = item.category.accentColor.copy(alpha = alpha),
                                     startAngle = startAngle + gap / 2f,
@@ -401,15 +510,15 @@ fun CategoryDoughnutChart(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "${focusedItem?.minutes ?: totalMinutes}",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Bold
+                                style = MaterialTheme.fitStreakTypography.kpiNumber.copy(
+                                    fontSize = 24.sp,
+                                    lineHeight = 28.sp
                                 ),
                                 color = TextPrimary
                             )
                             Text(
                                 text = focusedItem?.category?.label ?: "min",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.fitStreakTypography.chartAxisLabel,
                                 color = if (focusedItem != null) CyanElectric else TextMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -425,18 +534,28 @@ fun CategoryDoughnutChart(
                     ) {
                         breakdown.take(5).forEachIndexed { idx, item ->
                             val isFocused = focusedIndex == idx
+                            val rowShape = RoundedCornerShape(10.dp)
+                            val interactionSource = remember { MutableInteractionSource() }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(rowShape)
                                     .background(
-                                        if (isFocused) item.category.accentColor.copy(alpha = 0.16f)
-                                        else Color.Transparent
+                                        if (isFocused) item.category.accentColor.copy(alpha = 0.20f)
+                                        else Color(0x0DFFFFFF)
                                     )
-                                    .clickable {
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = if (isFocused) item.category.accentColor.copy(alpha = 0.55f) else GlassBorderSubtle,
+                                        shape = rowShape
+                                    )
+                                    .clickable(
+                                        interactionSource = interactionSource,
+                                        indication = LocalIndication.current
+                                    ) {
                                         focusedIndex = if (isFocused) null else idx
                                     }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -453,8 +572,8 @@ fun CategoryDoughnutChart(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = item.category.label,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
+                                        style = MaterialTheme.fitStreakTypography.secondaryDescription,
+                                        fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
                                         color = TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -463,9 +582,7 @@ fun CategoryDoughnutChart(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "${item.minutes}m (${(item.percentage * 100).toInt()}%)",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily
-                                    ),
+                                    style = MaterialTheme.fitStreakTypography.chartTooltip,
                                     color = if (isFocused) CyanElectric else TextSecondary,
                                     maxLines = 1
                                 )
@@ -474,7 +591,7 @@ fun CategoryDoughnutChart(
                         if (breakdown.size > 5) {
                             Text(
                                 text = "+${breakdown.size - 5} more categories",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.fitStreakTypography.chartAxisLabel,
                                 color = TextMuted,
                                 modifier = Modifier.padding(start = 6.dp, top = 2.dp)
                             )

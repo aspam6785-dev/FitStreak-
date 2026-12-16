@@ -34,7 +34,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -43,8 +42,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +59,10 @@ import com.example.model.ActivityRecord
 import com.example.model.CalendarDate
 import com.example.ui.FitStreakUiState
 import com.example.ui.components.ActivityRecordCard
+import com.example.ui.components.FitStreakGlassButton
 import com.example.ui.components.FitStreakGradientButton
 import com.example.ui.components.GlassCard
+import com.example.ui.components.LocalBottomOverlayPadding
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.ElectricBlue
@@ -71,6 +73,7 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextOnAccent
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.fitStreakTypography
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,37 +91,39 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val filter = uiState.filterState
-    var activeDatePickerTarget by remember { mutableStateOf<String?>(null) }
+    var activeDatePickerTarget by rememberSaveable { mutableStateOf<String?>(null) }
 
-    if (activeDatePickerTarget != null) {
-        val currentText = if (activeDatePickerTarget == "start") filter.startDateInput else filter.endDateInput
-        val initialDate = CalendarDate.parseIsoOrNull(currentText) ?: CalendarDate.today()
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialDate.toEpochDay() * 86_400_000L
-        )
-        DatePickerDialog(
-            onDismissRequest = { activeDatePickerTarget = null },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            val picked = CalendarDate.fromEpochDay(millis / 86_400_000L).isoString
-                            if (activeDatePickerTarget == "start") onStartDateChange(picked)
-                            else onEndDateChange(picked)
+    activeDatePickerTarget?.let { target ->
+        key(target) {
+            val currentText = if (target == "start") filter.startDateInput else filter.endDateInput
+            val initialDate = CalendarDate.parseIsoOrNull(currentText) ?: CalendarDate.today()
+            val pickerState = rememberDatePickerState(
+                initialSelectedDateMillis = initialDate.toEpochDay() * 86_400_000L
+            )
+            DatePickerDialog(
+                onDismissRequest = { activeDatePickerTarget = null },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pickerState.selectedDateMillis?.let { millis ->
+                                val picked = CalendarDate.fromEpochDay(CalendarDate.epochDayFromUtcMillis(millis)).isoString
+                                if (target == "start") onStartDateChange(picked)
+                                else onEndDateChange(picked)
+                            }
+                            activeDatePickerTarget = null
                         }
-                        activeDatePickerTarget = null
-                    }
-                ) {
+                    ) {
                     Text("Apply", color = CyanElectric)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { activeDatePickerTarget = null }) {
-                    Text("Cancel", color = TextSecondary)
+                dismissButton = {
+                    TextButton(onClick = { activeDatePickerTarget = null }) {
+                        Text("Cancel", color = TextSecondary)
+                    }
                 }
+            ) {
+                DatePicker(state = pickerState)
             }
-        ) {
-            DatePicker(state = pickerState)
         }
     }
 
@@ -138,7 +143,12 @@ fun HistoryScreen(
                 .fillMaxSize()
                 .widthIn(max = 960.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 16.dp,
+                end = 16.dp,
+                bottom = LocalBottomOverlayPadding.current
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -147,15 +157,15 @@ fun HistoryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Activity History",
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.fitStreakTypography.screenHeading,
                             color = TextPrimary
                         )
                         Text(
                             text = "${uiState.filteredRecords.size} of ${uiState.allRecords.size} sessions shown (newest first)",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.fitStreakTypography.secondaryDescription,
                             color = TextMuted
                         )
                     }
@@ -171,7 +181,11 @@ fun HistoryScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Clear", color = CoralAlert)
+                            Text(
+                                text = "Clear",
+                                style = MaterialTheme.fitStreakTypography.buttonLabel,
+                                color = CoralAlert
+                            )
                         }
                     }
                 }
@@ -316,7 +330,7 @@ fun HistoryScreen(
                     if (uiState.dateFilterError != null) {
                         Text(
                             text = uiState.dateFilterError,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.fitStreakTypography.secondaryDescription,
                             color = CoralAlert,
                             modifier = Modifier.padding(top = 6.dp)
                         )
@@ -339,13 +353,13 @@ fun HistoryScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = "No activities recorded yet",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.fitStreakTypography.cardHeading,
                             color = TextPrimary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Start moving today or load fictional demo records to explore filtering, charts, and streaks.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.fitStreakTypography.body,
                             color = TextSecondary
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -360,17 +374,24 @@ fun HistoryScreen(
                                     .weight(1f)
                                     .height(48.dp)
                             ) {
-                                Text("Log Activity")
+                                Text(
+                                    text = "Log Activity",
+                                    style = MaterialTheme.fitStreakTypography.buttonLabel
+                                )
                             }
-                            OutlinedButton(
+                            FitStreakGlassButton(
                                 onClick = onLoadSampleData,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, EmeraldPulse.copy(alpha = 0.5f)),
+                                borderColor = EmeraldPulse.copy(alpha = 0.5f),
+                                accentGlow = EmeraldPulse,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                             ) {
-                                Text("Load Demo", color = EmeraldPulse)
+                                Text(
+                                    text = "Load Demo",
+                                    color = EmeraldPulse,
+                                    style = MaterialTheme.fitStreakTypography.buttonLabel
+                                )
                             }
                         }
                     }
@@ -380,22 +401,27 @@ fun HistoryScreen(
                     GlassCard(modifier = Modifier.testTag("history_no_matches")) {
                         Text(
                             text = "No matching activities",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.fitStreakTypography.cardHeading,
                             color = TextPrimary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Try adjusting your search query, category chip, or date range.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.fitStreakTypography.body,
                             color = TextSecondary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
+                        FitStreakGlassButton(
                             onClick = onClearFilters,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.5f))
+                            borderColor = CyanElectric.copy(alpha = 0.5f),
+                            accentGlow = CyanElectric,
+                            modifier = Modifier.height(48.dp)
                         ) {
-                            Text("Clear All Filters", color = CyanElectric)
+                            Text(
+                                text = "Clear All Filters",
+                                color = CyanElectric,
+                                style = MaterialTheme.fitStreakTypography.buttonLabel
+                            )
                         }
                     }
                 }

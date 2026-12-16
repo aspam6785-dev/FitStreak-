@@ -1,6 +1,8 @@
 package com.example.ui.components
 
+import android.os.Build
 import android.provider.Settings
+import android.view.SoundEffectConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -22,30 +24,60 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
+@Immutable
+data class FitStreakMotionPreferences(
+    val animationsEnabled: Boolean = true,
+    val reducedMotionEnabled: Boolean = false,
+    val hapticFeedbackEnabled: Boolean = true,
+    val soundEffectsEnabled: Boolean = false
+)
+
+val LocalBottomOverlayPadding = compositionLocalOf { 16.dp }
+val LocalFitStreakMotionPreferences = compositionLocalOf { FitStreakMotionPreferences() }
+
+fun Modifier.compatBlur(
+    radius: Dp,
+    edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle
+): Modifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.dp) {
+    this.blur(radius = radius, edgeTreatment = edgeTreatment)
+} else {
+    this
+}
+
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
+    val prefs = LocalFitStreakMotionPreferences.current
+    val systemReduced = remember(context) {
         runCatching {
             val scale = Settings.Global.getFloat(
                 context.contentResolver,
@@ -54,6 +86,28 @@ fun rememberReducedMotion(): Boolean {
             )
             scale == 0f
         }.getOrDefault(false)
+    }
+    return systemReduced || prefs.reducedMotionEnabled || !prefs.animationsEnabled
+}
+
+@Composable
+fun rememberInteractionFeedback(): () -> Unit {
+    val prefs = LocalFitStreakMotionPreferences.current
+    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    return remember(prefs.hapticFeedbackEnabled, prefs.soundEffectsEnabled, haptic, view) {
+        {
+            if (prefs.hapticFeedbackEnabled) {
+                runCatching {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
+            if (prefs.soundEffectsEnabled) {
+                runCatching {
+                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                }
+            }
+        }
     }
 }
 
@@ -172,7 +226,13 @@ fun DashboardSkeletonLoader(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = 16.dp,
+                top = 16.dp,
+                end = 16.dp,
+                bottom = LocalBottomOverlayPadding.current + 16.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SkeletonShimmerBlock(height = 52.dp, cornerRadius = 16.dp)

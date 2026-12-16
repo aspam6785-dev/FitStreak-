@@ -13,4 +13,8 @@
     <string name="alert_inactive_3_days">No activity logged for 3 days. Time to move!</string>
     <string name="empty_history_title">No activities recorded yet</string>
     <string name="empty_history_subtitle">Start moving today or load demo records to explore your analytics and streak.</string>
+    <string name="nav_ai_assistant">FitStreak AI</string>
+    <string name="ai_assistant_title">Your Fitness Assistant</string>
+    <string name="ai_assistant_subtitle">Ask. Learn. Improve.</string>
+    <string name="ai_input_placeholder">Ask anything about fitness, workouts, nutrition...</string>
 </resources>

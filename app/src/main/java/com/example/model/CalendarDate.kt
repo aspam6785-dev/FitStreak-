@@ -114,6 +114,15 @@ data class CalendarDate(
             return endInclusive.toEpochDay() - startInclusive.toEpochDay()
         }
 
+        fun epochDayFromUtcMillis(utcTimeMillis: Long): Long {
+            val dayMillis = 86_400_000L
+            var q = utcTimeMillis / dayMillis
+            if ((utcTimeMillis xor dayMillis) < 0 && q * dayMillis != utcTimeMillis) {
+                q -= 1
+            }
+            return q
+        }
+
         fun isLeapYear(year: Int): Boolean {
             return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
         }

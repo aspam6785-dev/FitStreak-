@@ -8,14 +8,16 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,17 +29,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
@@ -48,6 +61,7 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -61,33 +75,40 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -102,9 +123,14 @@ import com.example.model.CalendarDate
 import com.example.ui.components.AnimatedAddActivityModal
 import com.example.ui.components.FitStreakBackdrop
 import com.example.ui.components.FitStreakLogoMark
+import com.example.ui.components.FitStreakMotionPreferences
+import com.example.ui.components.LocalBottomOverlayPadding
+import com.example.ui.components.LocalFitStreakMotionPreferences
+import com.example.ui.components.compatBlur
 import com.example.ui.components.rememberReducedMotion
 import com.example.ui.screens.AchievementsScreen
 import com.example.ui.screens.AddEditActivityScreen
+import com.example.ui.screens.AiAssistantScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GoalsScreen
 import com.example.ui.screens.HistoryScreen
@@ -113,14 +139,17 @@ import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.GlassBorder
-import com.example.ui.theme.NavySurface
-import com.example.ui.theme.NavySurfaceElevated
+import com.example.ui.theme.GlassBorderSubtle
+import com.example.ui.theme.GlassCardHighlight
+import com.example.ui.theme.GlassNavFill
 import com.example.ui.theme.PurpleGlow
 import com.example.ui.theme.PurplePrimary
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextOnAccent
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.fitStreakPalette
+import com.example.ui.theme.fitStreakTypography
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -175,20 +204,42 @@ enum class FitStreakDestination(
     )
 }
 
+const val ROUTE_AI_ASSISTANT = "ai_assistant"
+
 @Composable
 fun FitStreakApp(
     viewModel: FitStreakViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val aiUiState by viewModel.aiUiState.collectAsStateWithLifecycle()
+    val settings = uiState.settings
+    val motionPreferences = remember(
+        settings.animationsEnabled,
+        settings.reducedMotionEnabled,
+        settings.hapticFeedbackEnabled,
+        settings.soundEffectsEnabled
+    ) {
+        FitStreakMotionPreferences(
+            animationsEnabled = settings.animationsEnabled,
+            reducedMotionEnabled = settings.reducedMotionEnabled,
+            hapticFeedbackEnabled = settings.hapticFeedbackEnabled,
+            soundEffectsEnabled = settings.soundEffectsEnabled
+        )
+    }
+
+    CompositionLocalProvider(LocalFitStreakMotionPreferences provides motionPreferences) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: FitStreakDestination.DASHBOARD.route
     val context = LocalContext.current
     val reducedMotion = rememberReducedMotion()
 
-    var pendingDeleteRecord by remember { mutableStateOf<ActivityRecord?>(null) }
-    var isSidebarExpanded by remember { mutableStateOf(true) }
-    var showActivityModal by remember { mutableStateOf(false) }
+    var pendingDeleteRecordId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pendingDeleteRecord = pendingDeleteRecordId?.let { id ->
+        uiState.allRecords.firstOrNull { it.id == id }
+    }
+    var isSidebarExpanded by rememberSaveable { mutableStateOf(true) }
+    var showActivityModal by rememberSaveable { mutableStateOf(false) }
     var activeToastMessage by remember { mutableStateOf<String?>(null) }
 
     val createCsvLauncher = rememberLauncherForActivityResult(
@@ -206,6 +257,21 @@ fun FitStreakApp(
                 viewModel.showMessage("Could not export CSV file")
             }
         }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) {
+                viewModel.recordAppEngagementToday()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(currentRoute) {
+        viewModel.recordExploredRoute(currentRoute)
     }
 
     LaunchedEffect(uiState.snackbarMessage) {
@@ -280,7 +346,7 @@ fun FitStreakApp(
     // F3: Confirmation dialog before deletion
     pendingDeleteRecord?.let { target ->
         AlertDialog(
-            onDismissRequest = { pendingDeleteRecord = null },
+            onDismissRequest = { pendingDeleteRecordId = null },
             title = { Text("Delete activity?") },
             text = {
                 Text(
@@ -291,7 +357,7 @@ fun FitStreakApp(
                 Button(
                     onClick = {
                         viewModel.deleteActivity(target)
-                        pendingDeleteRecord = null
+                        pendingDeleteRecordId = null
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = CoralAlert,
@@ -303,7 +369,7 @@ fun FitStreakApp(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteRecord = null }) {
+                TextButton(onClick = { pendingDeleteRecordId = null }) {
                     Text("Cancel", color = TextSecondary)
                 }
             }
@@ -314,6 +380,8 @@ fun FitStreakApp(
         visible = showActivityModal,
         editingRecord = uiState.editingRecord,
         draftPrefill = uiState.draftPrefill,
+        defaultCategory = settings.defaultActivityCategory,
+        defaultEnergyRating = settings.defaultEnergyRating,
         onDismiss = {
             showActivityModal = false
             viewModel.cancelEditing()
@@ -334,38 +402,85 @@ fun FitStreakApp(
     )
 
     FitStreakBackdrop {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.displayCutout
+                        .union(WindowInsets.navigationBars)
+                        .only(WindowInsetsSides.Horizontal)
+                )
+        ) {
+            val isExtraCompact = maxWidth < 360.dp
             val useSidebar = maxWidth >= 600.dp
 
             Scaffold(
                 containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets.safeDrawing,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     if (!useSidebar) {
                         FitStreakBottomBar(
                             currentRoute = currentRoute,
+                            isExtraCompact = isExtraCompact,
+                            reducedMotion = reducedMotion,
                             onSelectRoute = ::navigateTo
                         )
                     }
                 }
             ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        if (useSidebar) {
-                            FitStreakCollapsibleSidebar(
-                                expanded = isSidebarExpanded,
-                                reducedMotion = reducedMotion,
-                                onToggleExpand = { isSidebarExpanded = !isSidebarExpanded },
-                                currentRoute = currentRoute,
-                                onSelectRoute = ::navigateTo
-                            )
-                        }
+                val navBarBottom = if (useSidebar) {
+                    WindowInsets.navigationBars
+                        .only(WindowInsetsSides.Bottom)
+                        .asPaddingValues()
+                        .calculateBottomPadding()
+                } else {
+                    0.dp
+                }
+                val bottomContentSpace = 84.dp + navBarBottom
 
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                CompositionLocalProvider(LocalBottomOverlayPadding provides bottomContentSpace) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = innerPadding.calculateBottomPadding())
+                                .consumeWindowInsets(innerPadding)
+                                .then(
+                                    if (!useSidebar) {
+                                        Modifier.imePadding()
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                        ) {
+                            if (useSidebar) {
+                                FitStreakCollapsibleSidebar(
+                                    expanded = isSidebarExpanded,
+                                    reducedMotion = reducedMotion,
+                                    onToggleExpand = { isSidebarExpanded = !isSidebarExpanded },
+                                    currentRoute = currentRoute,
+                                    onSelectRoute = ::navigateTo
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .statusBarsPadding()
+                                    .then(
+                                        if (useSidebar) {
+                                            Modifier.windowInsetsPadding(
+                                                WindowInsets.ime
+                                                    .exclude(WindowInsets.navigationBars)
+                                                    .only(WindowInsetsSides.Bottom)
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .clipToBounds()
+                            ) {
                             NavHost(
                                 navController = navController,
                                 startDestination = FitStreakDestination.DASHBOARD.route,
@@ -397,7 +512,7 @@ fun FitStreakApp(
                                         onFilterHistoryByCategory = ::filterHistoryByCategory,
                                         onFilterHistoryByDate = ::filterHistoryByDate,
                                         onEditActivity = ::openEditModal,
-                                        onDeleteActivity = { pendingDeleteRecord = it },
+                                        onDeleteActivity = { pendingDeleteRecordId = it.id },
                                         onLoadSampleData = { viewModel.loadSampleData() },
                                         onToggleTimer = { viewModel.toggleTimer() },
                                         onResetTimer = { viewModel.resetTimer() },
@@ -408,6 +523,9 @@ fun FitStreakApp(
                                         onLogSuggestion = { suggestion ->
                                             viewModel.prepareLogFromSuggestion(suggestion)
                                             showActivityModal = true
+                                        },
+                                        onNavigateToAi = {
+                                            navigateTo(ROUTE_AI_ASSISTANT)
                                         }
                                     )
                                 }
@@ -416,6 +534,8 @@ fun FitStreakApp(
                                     AddEditActivityScreen(
                                         editingRecord = uiState.editingRecord,
                                         draftPrefill = uiState.draftPrefill,
+                                        defaultCategory = settings.defaultActivityCategory,
+                                        defaultEnergyRating = settings.defaultEnergyRating,
                                         onSave = { id, title, date, cat, mins, energy, isSample, createdAt ->
                                             viewModel.saveActivity(
                                                 id = id,
@@ -444,7 +564,7 @@ fun FitStreakApp(
                                         onEndDateChange = viewModel::updateFilterEndDate,
                                         onClearFilters = viewModel::clearFilters,
                                         onEditActivity = ::openEditModal,
-                                        onDeleteActivity = { pendingDeleteRecord = it },
+                                        onDeleteActivity = { pendingDeleteRecordId = it.id },
                                         onNavigateToAdd = ::openQuickAddModal,
                                         onLoadSampleData = { viewModel.loadSampleData() }
                                     )
@@ -458,13 +578,36 @@ fun FitStreakApp(
                                 }
 
                                 composable(FitStreakDestination.ACHIEVEMENTS.route) {
-                                    AchievementsScreen(uiState = uiState)
+                                    AchievementsScreen(
+                                        uiState = uiState,
+                                        onAddWaterMl = viewModel::addWaterLog,
+                                        onDeleteWaterLog = viewModel::deleteWaterLog,
+                                        onUpdateWaterGoalMl = viewModel::updateDailyWaterGoalMl,
+                                        onAddSteps = viewModel::addStepLog,
+                                        onDeleteStepLog = viewModel::deleteStepLog,
+                                        onUpdateStepTarget = viewModel::updateDailyStepTarget,
+                                        onClaimBadgeReward = viewModel::claimBadgeReward
+                                    )
                                 }
 
                                 composable(FitStreakDestination.SETTINGS.route) {
                                     SettingsScreen(
                                         uiState = uiState,
-                                        onNavigateToGoals = { navigateTo(FitStreakDestination.GOALS.route) },
+                                        onUpdateThemeMode = viewModel::updateThemeMode,
+                                        onUpdateAccentColor = viewModel::updateAccentColor,
+                                        onUpdateDailyReminderEnabled = viewModel::updateDailyReminderEnabled,
+                                        onUpdateReminderTime = viewModel::updateReminderTime,
+                                        onUpdateInactivityAlertsEnabled = viewModel::updateInactivityAlertsEnabled,
+                                        onUpdateWeeklyProgressNotificationsEnabled = viewModel::updateWeeklyProgressNotificationsEnabled,
+                                        onUpdateHapticFeedbackEnabled = viewModel::updateHapticFeedbackEnabled,
+                                        onUpdateAnimationsEnabled = viewModel::updateAnimationsEnabled,
+                                        onUpdateReducedMotionEnabled = viewModel::updateReducedMotionEnabled,
+                                        onUpdateSoundEffectsEnabled = viewModel::updateSoundEffectsEnabled,
+                                        onUpdateDefaultActivityCategory = viewModel::updateDefaultActivityCategory,
+                                        onUpdateDefaultEnergyRating = viewModel::updateDefaultEnergyRating,
+                                        onUpdatePreferredActivityCategory = viewModel::updatePreferredActivityCategory,
+                                        onUpdateWeekStartDay = viewModel::updateWeekStartDay,
+                                        onUpdateWeeklyGoal = viewModel::updateWeeklyGoal,
                                         onSaveCsvToDevice = {
                                             val filename = "fitstreak_activities_${CalendarDate.today().isoString}.csv"
                                             createCsvLauncher.launch(filename)
@@ -472,14 +615,61 @@ fun FitStreakApp(
                                         onShareCsv = ::shareCsvFile,
                                         onLoadSampleData = { viewModel.loadSampleData() },
                                         onClearSampleData = { viewModel.clearSampleData() },
-                                        onClearAllData = { viewModel.clearAllData() }
+                                        onResetPreferencesOnly = { viewModel.resetPreferencesOnly() },
+                                        onClearAllData = { viewModel.clearAllData() },
+                                        onShowFeedbackMessage = viewModel::showMessage,
+                                        onUpdateAiVoiceInputEnabled = viewModel::updateAiVoiceInputEnabled,
+                                        onUpdateAiPersonalizedContextEnabled = viewModel::updateAiPersonalizedContextEnabled,
+                                        onClearAiHistory = { viewModel.clearAllConversations() },
+                                        onOpenAiAssistant = { navigateTo(ROUTE_AI_ASSISTANT) }
+                                    )
+                                }
+
+                                composable(ROUTE_AI_ASSISTANT) {
+                                    AiAssistantScreen(
+                                        aiState = aiUiState,
+                                        onNavigateBack = {
+                                            navController.popBackStack()
+                                        },
+                                        onSendMessage = viewModel::sendAiMessage,
+                                        onRegenerateLastResponse = viewModel::regenerateLastAiResponse,
+                                        onStartNewChat = viewModel::startNewChat,
+                                        onSelectConversation = viewModel::selectConversation,
+                                        onDeleteConversation = viewModel::deleteConversation,
+                                        onClearAllConversations = viewModel::clearAllConversations,
+                                        onDismissError = viewModel::dismissAiError,
+                                        onShowFeedbackMessage = viewModel::showMessage
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Animated Floating Glass Toast Notification
+                    val showFloatingAiButton = currentRoute != ROUTE_AI_ASSISTANT &&
+                        currentRoute != FitStreakDestination.ADD_ACTIVITY.route &&
+                        !showActivityModal
+
+                    AnimatedVisibility(
+                        visible = showFloatingAiButton,
+                        enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(200)),
+                        exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(150)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(
+                                end = 16.dp,
+                                bottom = if (useSidebar) {
+                                    20.dp + navBarBottom
+                                } else {
+                                    innerPadding.calculateBottomPadding() + 10.dp
+                                }
+                            )
+                    ) {
+                        FloatingAiAssistantButton(
+                            onClick = { navigateTo(ROUTE_AI_ASSISTANT) }
+                        )
+                    }
+
+                    // Animated Floating Frosted Glass Toast Notification
                     AnimatedVisibility(
                         visible = activeToastMessage != null,
                         enter = if (reducedMotion) fadeIn(tween(0)) else (
@@ -490,17 +680,54 @@ fun FitStreakApp(
                             ),
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = if (useSidebar) {
+                                    (if (showFloatingAiButton) 82.dp else 18.dp) + navBarBottom
+                                } else {
+                                    innerPadding.calculateBottomPadding() + (if (showFloatingAiButton) 70.dp else 8.dp)
+                                }
+                            )
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = NavySurfaceElevated.copy(alpha = 0.96f),
-                            border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.65f)),
+                        val palette = MaterialTheme.fitStreakPalette
+                        val toastShape = RoundedCornerShape(18.dp)
+                        Box(
                             modifier = Modifier
                                 .widthIn(max = 460.dp)
-                                .shadow(16.dp, RoundedCornerShape(16.dp), ambientColor = PurplePrimary.copy(alpha = 0.35f))
+                                .clip(toastShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = if (palette.isDark) {
+                                            listOf(
+                                                Color(0x36FFFFFF),
+                                                CyanElectric.copy(alpha = 0.18f),
+                                                palette.accentPrimary.copy(alpha = 0.16f)
+                                            )
+                                        } else {
+                                            listOf(
+                                                Color(0xF0FFFFFF),
+                                                Color(0xEAF1F5FF),
+                                                palette.accentPrimary.copy(alpha = 0.10f)
+                                            )
+                                        }
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = Brush.linearGradient(
+                                        listOf(palette.glassCardHighlight, palette.accentOnSurface.copy(alpha = 0.55f))
+                                    ),
+                                    shape = toastShape
+                                )
                                 .testTag("fitstreak_toast_banner")
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .compatBlur(radius = 20.dp)
+                                    .background(if (palette.isDark) Color(0x8A0B1228) else Color(0x33FFFFFF))
+                            )
                             Row(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -508,13 +735,13 @@ fun FitStreakApp(
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = null,
-                                    tint = CyanElectric,
+                                    tint = palette.accentOnSurface,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = activeToastMessage.orEmpty(),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.fitStreakTypography.alertMessage,
                                     color = TextPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -522,58 +749,205 @@ fun FitStreakApp(
                             }
                         }
                     }
+                    }
                 }
             }
         }
+    }
     }
 }
 
 @Composable
 private fun FitStreakBottomBar(
     currentRoute: String,
-    onSelectRoute: (String) -> Unit
+    isExtraCompact: Boolean,
+    reducedMotion: Boolean,
+    onSelectRoute: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = NavySurface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, GlassBorder),
-        modifier = Modifier
+    val palette = MaterialTheme.fitStreakPalette
+    val barShape = RoundedCornerShape(26.dp)
+    Box(
+        modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
+            .padding(
+                horizontal = if (isExtraCompact) 6.dp else 12.dp,
+                vertical = 10.dp
+            )
+            .drawBehind {
+                val r = 26.dp.toPx()
+                drawRoundRect(
+                    color = palette.accentPrimary.copy(alpha = if (palette.isDark) 0.22f else 0.14f),
+                    topLeft = Offset(-2.dp.toPx(), 1.dp.toPx()),
+                    size = Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()),
+                    cornerRadius = CornerRadius(r + 2.dp.toPx(), r + 2.dp.toPx()),
+                    style = Stroke(width = 7.dp.toPx())
+                )
+            }
+            .clip(barShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = if (palette.isDark) {
+                        listOf(
+                            Color(0x2EFFFFFF),
+                            GlassNavFill,
+                            Color(0x36080D1C)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xECFFFFFF),
+                            GlassNavFill,
+                            Color(0xE0EAF0FF)
+                        )
+                    }
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        GlassCardHighlight,
+                        GlassBorder,
+                        palette.accentPrimary.copy(alpha = 0.30f)
+                    )
+                ),
+                shape = barShape
+            )
     ) {
-        NavigationBar(
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+        // Real background blur frost layer behind nav items
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .compatBlur(radius = 26.dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x268B5CF6), Color.Transparent),
+                            center = Offset(size.width * 0.20f, 0f),
+                            radius = size.width * 0.45f
+                        ),
+                        radius = size.width * 0.45f,
+                        center = Offset(size.width * 0.20f, 0f)
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x2222D3EE), Color.Transparent),
+                            center = Offset(size.width * 0.80f, size.height),
+                            radius = size.width * 0.45f
+                        ),
+                        radius = size.width * 0.45f,
+                        center = Offset(size.width * 0.80f, size.height)
+                    )
+                }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = if (isExtraCompact) 3.dp else 6.dp,
+                    vertical = 6.dp
+                ),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             FitStreakDestination.entries.forEach { dest ->
                 val selected = currentRoute == dest.route
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelectRoute(dest.route) },
-                    icon = {
+                val interactionSource = remember { MutableInteractionSource() }
+                val pillAlpha by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0f,
+                    animationSpec = if (reducedMotion) tween(0) else tween(200),
+                    label = "nav_pill_${dest.route}"
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (selected) CyanElectric else TextSecondary.copy(alpha = 0.72f),
+                    animationSpec = if (reducedMotion) tween(0) else tween(180),
+                    label = "nav_tint_${dest.route}"
+                )
+
+                val labelTint by animateColorAsState(
+                    targetValue = if (selected) TextPrimary else TextSecondary.copy(alpha = 0.78f),
+                    animationSpec = if (reducedMotion) tween(0) else tween(180),
+                    label = "nav_label_tint_${dest.route}"
+                )
+
+                val itemShape = RoundedCornerShape(18.dp)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(58.dp)
+                        .clip(itemShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = { onSelectRoute(dest.route) }
+                        )
+                        .testTag("nav_${dest.route}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Glowing active navigation indicator
+                    if (pillAlpha > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .padding(horizontal = 2.dp, vertical = 2.dp)
+                                .graphicsLayer { alpha = pillAlpha }
+                                .drawBehind {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                CyanElectric.copy(alpha = 0.28f),
+                                                PurplePrimary.copy(alpha = 0.16f),
+                                                Color.Transparent
+                                            ),
+                                            radius = size.maxDimension * 0.7f
+                                        )
+                                    )
+                                }
+                                .clip(itemShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            PurplePrimary.copy(alpha = 0.30f),
+                                            CyanElectric.copy(alpha = 0.22f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 0.75.dp,
+                                    color = Color(0x48FFFFFF),
+                                    shape = itemShape
+                                )
+                        )
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = if (isExtraCompact) 0.dp else 2.dp)
+                    ) {
                         Icon(
                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = dest.fullTitle
+                            contentDescription = dest.fullTitle,
+                            tint = iconTint,
+                            modifier = Modifier.size(22.dp)
                         )
-                    },
-                    label = {
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = dest.compactLabel,
-                            fontSize = 10.sp,
+                            style = if (selected) {
+                                MaterialTheme.fitStreakTypography.navLabelSelected
+                            } else {
+                                MaterialTheme.fitStreakTypography.navLabel
+                            },
+                            color = labelTint,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Clip
+                            overflow = TextOverflow.Ellipsis
                         )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = CyanElectric,
-                        selectedTextColor = CyanElectric,
-                        indicatorColor = PurplePrimary.copy(alpha = 0.25f),
-                        unselectedIconColor = TextMuted,
-                        unselectedTextColor = TextMuted
-                    ),
-                    modifier = Modifier.testTag("nav_${dest.route}")
-                )
+                    }
+                }
             }
         }
     }
@@ -593,18 +967,48 @@ private fun FitStreakCollapsibleSidebar(
         label = "sidebar_width"
     )
 
-    Surface(
-        color = NavySurface.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, GlassBorder),
+    val palette = MaterialTheme.fitStreakPalette
+    Box(
         modifier = Modifier
             .width(sidebarWidth)
             .fillMaxHeight()
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            .background(
+                Brush.verticalGradient(
+                    colors = if (palette.isDark) {
+                        listOf(
+                            Color(0x28FFFFFF),
+                            GlassNavFill,
+                            Color(0x24080D1C)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xECFFFFFF),
+                            GlassNavFill,
+                            Color(0xE0EAF0FF)
+                        )
+                    }
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(GlassCardHighlight, GlassBorder, GlassBorderSubtle)
+                ),
+                shape = RoundedCornerShape(0.dp)
+            )
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .compatBlur(radius = 24.dp)
+                .background(if (palette.isDark) Color(0x140B1228) else Color(0x14FFFFFF))
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 10.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -620,13 +1024,15 @@ private fun FitStreakCollapsibleSidebar(
                         Column {
                             Text(
                                 text = "FitStreak",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.fitStreakTypography.goalHeading.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = TextPrimary,
                                 maxLines = 1
                             )
                             Text(
                                 text = "V2 Dashboard",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.fitStreakTypography.chartAxisLabel,
                                 color = PurpleGlow,
                                 maxLines = 1
                             )
@@ -650,7 +1056,7 @@ private fun FitStreakCollapsibleSidebar(
             AnimatedVisibility(visible = expanded) {
                 Text(
                     text = "Move More. Stay Active.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.fitStreakTypography.secondaryDescription,
                     color = CyanElectric,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                 )
@@ -665,10 +1071,10 @@ private fun FitStreakCollapsibleSidebar(
 
                 val bgBrush = when {
                     selected -> Brush.horizontalGradient(
-                        listOf(PurplePrimary.copy(alpha = 0.30f), ElectricBlue.copy(alpha = 0.22f))
+                        listOf(PurplePrimary.copy(alpha = 0.34f), CyanElectric.copy(alpha = 0.24f))
                     )
                     isHovered -> Brush.horizontalGradient(
-                        listOf(Color(0x1EFFFFFF), Color(0x0DFFFFFF))
+                        listOf(Color(0x28FFFFFF), Color(0x14FFFFFF))
                     )
                     else -> Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
                 }
@@ -688,10 +1094,17 @@ private fun FitStreakCollapsibleSidebar(
                         .height(48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(bgBrush)
+                        .then(
+                            if (selected) {
+                                Modifier.border(0.75.dp, Color(0x45FFFFFF), RoundedCornerShape(14.dp))
+                            } else {
+                                Modifier
+                            }
+                        )
                         .hoverable(interactionSource)
                         .clickable(
                             interactionSource = interactionSource,
-                            indication = null
+                            indication = LocalIndication.current
                         ) { onSelectRoute(dest.route) }
                         .padding(horizontal = 12.dp)
                         .testTag("sidebar_nav_${dest.route}"),
@@ -708,10 +1121,64 @@ private fun FitStreakCollapsibleSidebar(
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = dest.fullTitle,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            style = if (selected) {
+                                MaterialTheme.fitStreakTypography.kpiLabel.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            } else {
+                                MaterialTheme.fitStreakTypography.kpiLabel
+                            },
+                            color = if (selected) TextPrimary else textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            run {
+                val aiSelected = currentRoute == ROUTE_AI_ASSISTANT
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (aiSelected) {
+                                Brush.horizontalGradient(
+                                    listOf(PurplePrimary.copy(alpha = 0.36f), CyanElectric.copy(alpha = 0.28f))
+                                )
+                            } else {
+                                Brush.horizontalGradient(listOf(Color(0x1622D3EE), Color(0x108B5CF6)))
+                            }
+                        )
+                        .border(
+                            width = 0.85.dp,
+                            color = if (aiSelected) CyanElectric else CyanElectric.copy(alpha = 0.40f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable { onSelectRoute(ROUTE_AI_ASSISTANT) }
+                        .padding(horizontal = 12.dp)
+                        .testTag("sidebar_nav_ai_assistant"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "FitStreak AI Assistant",
+                        tint = CyanElectric,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    if (expanded) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "FitStreak AI",
+                            style = MaterialTheme.fitStreakTypography.kpiLabel.copy(
+                                fontWeight = FontWeight.SemiBold
                             ),
-                            color = textColor,
+                            color = TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -722,19 +1189,67 @@ private fun FitStreakCollapsibleSidebar(
             Spacer(modifier = Modifier.weight(1f))
 
             if (expanded) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = NavySurfaceElevated,
-                    border = BorderStroke(1.dp, PurplePrimary.copy(alpha = 0.35f))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0x1EFFFFFF))
+                        .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
                 ) {
                     Text(
                         text = "FitStreak V2 • Local Offline\nIAIB 2026 Edition",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.fitStreakTypography.chartAxisLabel,
                         color = TextMuted,
                         modifier = Modifier.padding(12.dp)
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FloatingAiAssistantButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = MaterialTheme.fitStreakPalette
+    val pillShape = RoundedCornerShape(26.dp)
+    Row(
+        modifier = modifier
+            .height(50.dp)
+            .drawBehind {
+                drawRoundRect(
+                    color = CyanElectric.copy(alpha = 0.28f),
+                    topLeft = Offset(-2.dp.toPx(), 1.dp.toPx()),
+                    size = Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()),
+                    cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx()),
+                    style = Stroke(width = 5.dp.toPx())
+                )
+            }
+            .clip(pillShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(palette.accentPrimary, ElectricBlue, CyanElectric)
+                )
+            )
+            .border(1.dp, Color(0x66FFFFFF), pillShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp)
+            .testTag("floating_ai_assistant_button"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = "Open FitStreak AI Assistant",
+            tint = TextOnAccent,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = "Ask AI",
+            style = MaterialTheme.fitStreakTypography.buttonLabel,
+            color = TextOnAccent
+        )
     }
 }

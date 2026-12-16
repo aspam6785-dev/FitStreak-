@@ -34,13 +34,13 @@ import androidx.compose.ui.unit.dp
 import com.example.model.ActivityRecord
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.CyanElectric
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PurpleGlow
 import com.example.ui.theme.PurplePrimary
 import com.example.ui.theme.PurpleSoft
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.fitStreakTypography
 
 @Composable
 fun ActivityRecordCard(
@@ -86,9 +86,9 @@ fun ActivityRecordCard(
                 ) {
                     Text(
                         text = record.title,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.fitStreakTypography.cardHeading,
                         color = TextPrimary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -99,8 +99,10 @@ fun ActivityRecordCard(
                             border = BorderStroke(1.dp, PurplePrimary.copy(alpha = 0.45f))
                         ) {
                             Text(
-                                text = "DEMO",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "Demo",
+                                style = MaterialTheme.fitStreakTypography.chartAxisLabel.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
                                 color = PurpleGlow,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -116,18 +118,20 @@ fun ActivityRecordCard(
                 ) {
                     Text(
                         text = record.category.label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.fitStreakTypography.secondaryDescription.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = accent,
                         maxLines = 1
                     )
                     Text(
                         text = "•",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.fitStreakTypography.secondaryDescription,
                         color = TextMuted
                     )
                     Text(
                         text = "${record.date.dayOfWeekShort()}, ${record.date.shortDisplay}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.fitStreakTypography.secondaryDescription,
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -142,10 +146,7 @@ fun ActivityRecordCard(
                 ) {
                     Text(
                         text = "${record.minutes} min",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
+                        style = MaterialTheme.fitStreakTypography.metricInline,
                         color = CyanElectric
                     )
                     EnergyRatingDots(rating = record.energyRating)

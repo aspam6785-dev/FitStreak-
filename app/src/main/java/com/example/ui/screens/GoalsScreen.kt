@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import com.example.ui.FitStreakUiState
 import com.example.ui.components.AnimatedGoalProgressBar
 import com.example.ui.components.FitStreakGradientButton
 import com.example.ui.components.GlassCard
+import com.example.ui.components.LocalBottomOverlayPadding
 import com.example.ui.components.SmartAlertBanner
 import com.example.ui.theme.AmberStreak
 import com.example.ui.theme.CoralAlert
@@ -51,7 +53,6 @@ import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.EmeraldPulse
 import com.example.ui.theme.GlassBorder
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PurpleGlow
 import com.example.ui.theme.PurplePrimary
 import com.example.ui.theme.TextMuted
@@ -59,6 +60,7 @@ import com.example.ui.theme.TextOnAccent
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VioletMotion
+import com.example.ui.theme.fitStreakTypography
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -69,7 +71,7 @@ fun GoalsScreen(
     modifier: Modifier = Modifier
 ) {
     val metrics = uiState.metrics
-    var goalInput by remember(metrics.weeklyGoalMinutes) {
+    var goalInput by rememberSaveable(metrics.weeklyGoalMinutes) {
         mutableStateOf(metrics.weeklyGoalMinutes.toString())
     }
     var goalError by remember { mutableStateOf<String?>(null) }
@@ -91,19 +93,24 @@ fun GoalsScreen(
                 .fillMaxSize()
                 .widthIn(max = 820.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 16.dp,
+                end = 16.dp,
+                bottom = LocalBottomOverlayPadding.current
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 Column {
                     Text(
                         text = "Weekly Goal",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.fitStreakTypography.screenHeading,
                         color = TextPrimary
                     )
                     Text(
                         text = "Customize your 7-day active-minute target",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.fitStreakTypography.secondaryDescription,
                         color = TextMuted
                     )
                 }
@@ -117,26 +124,22 @@ fun GoalsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Current 7-Day Progress",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.fitStreakTypography.goalHeading,
                                 color = TextPrimary
                             )
                             Text(
                                 text = "${metrics.totalWeeklyMinutes} / ${metrics.weeklyGoalMinutes} minutes",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily
-                                ),
+                                style = MaterialTheme.fitStreakTypography.goalRemainingMinutes,
                                 color = CyanElectric
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "${metrics.progressPercent}%",
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = MaterialTheme.fitStreakTypography.kpiNumber,
                             color = if (metrics.isGoalCompleted) EmeraldPulse else CyanElectric
                         )
                     }
@@ -157,7 +160,7 @@ fun GoalsScreen(
                         } else {
                             "${metrics.remainingMinutes} active minutes remaining to reach your goal."
                         },
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.fitStreakTypography.body,
                         color = TextSecondary
                     )
                 }
@@ -175,7 +178,7 @@ fun GoalsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Update Weekly Target",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.fitStreakTypography.cardHeading,
                             color = TextPrimary
                         )
                     }
@@ -234,7 +237,10 @@ fun GoalsScreen(
                             .height(50.dp)
                             .testTag("save_goal_button")
                     ) {
-                        Text("Save Weekly Goal", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = "Save Weekly Goal",
+                            style = MaterialTheme.fitStreakTypography.buttonLabel
+                        )
                     }
                 }
             }
@@ -245,7 +251,7 @@ fun GoalsScreen(
                 GlassCard(borderColor = EmeraldPulse.copy(alpha = 0.35f)) {
                     Text(
                         text = "Weekly Activity Summary",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.fitStreakTypography.cardHeading,
                         color = TextPrimary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -287,15 +293,14 @@ private fun SummaryRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
+            style = MaterialTheme.fitStreakTypography.body,
+            color = TextSecondary,
+            modifier = Modifier.weight(1f)
         )
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
+            style = MaterialTheme.fitStreakTypography.metricInline,
             color = valueColor
         )
     }
